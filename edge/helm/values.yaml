@@ -1,0 +1,78 @@
+# Spoke edge chart values.
+# ArgoCD ApplicationSet sets siteId per spoke (edge-01, edge-02, ...).
+# kafka.externalHost is the hub Kafka Route hostname (mTLS on :443).
+# kafka-client-certs secret is created by scripts/acm/distribute-kafka-certs.sh (C7).
+
+siteId: ""
+namespace: dark-noc-edge
+createNamespace: true
+
+nginx:
+  enabled: true
+  name: edge-nginx
+  replicas: 1
+  # Unprivileged image (UID 101, listen 8080): satisfies runAsNonRoot on Kind
+  # and OpenShift restricted SCC. Official nginx:alpine runs as root and fails
+  # kubelet runAsNonRoot checks outside OpenShift.
+  image:
+    repository: nginxinc/nginx-unprivileged
+    tag: "1.27-alpine"
+    pullPolicy: IfNotPresent
+  # Low memory limit so OOMKill demos are reliable on spokes.
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+  ports:
+    http: 8080
+
+kafka:
+  # Hostname only (no scheme). Used to build tls://host:port/topic for CLF.
+  externalHost: ""
+  # Optional full bootstrap string (host:port). Defaults to externalHost:port when empty.
+  bootstrapServers: ""
+  port: 443
+  topic: system-alerts
+  # Secret created on the spoke by distribute-kafka-certs (keys match make kafka-client-cert).
+  tlsSecret: kafka-client-certs
+  tls:
+    caKey: ca.crt
+    certKey: client.crt
+    keyKey: client.key
+  insecureSkipVerify: false
+
+fastPathHealer:
+  enabled: true
+  image:
+    repository: quay.io/rh-ai-quickstart/noc-edge-fast-path-healer
+    # Empty uses Chart.appVersion (same as Makefile VERSION). Override only for local lab builds.
+    tag: ""
+    pullPolicy: IfNotPresent
+  runner:
+    port: 8080
+  watcher:
+    pollIntervalSeconds: 10
+  remediation:
+    memoryRequest: 64Mi
+    memoryLimit: 128Mi
+    unsafeMemoryLimitMi: 32
+    cooldownSeconds: 300
+  networkPolicy:
+    enabled: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 128Mi
+    limits:
+      cpu: 100m
+      memory: 256Mi
+
+clusterLogForwarder:
+  enabled: true
+  name: adnr-edge-forwarder
+  serviceAccountName: adnr-logcollector
+  # Drop records whose .level is not warn/error (and related severities).
+  keepWarnErrorOnly: true

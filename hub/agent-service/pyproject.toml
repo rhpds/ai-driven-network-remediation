@@ -1,0 +1,57 @@
+[project]
+name = "agent-service"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "rh-ai-quickstart" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "shared[rag]",
+    "click>=8.1.0",
+    "fastapi>=0.115",
+    "kafka-python-ng>=2.2",
+    "langchain-openai>=0.3",
+    "langgraph>=1.0.0",
+    "llama-stack-client>=0.6.1,<0.7",
+    "loguru>=0.7.0",
+    "pydantic>=2.0.0",
+    "pyyaml>=6.0",
+    "slack-sdk>=3.33",
+    "uvicorn>=0.34",
+]
+
+[tool.uv.sources]
+shared = { path = "../shared" }
+
+[project.scripts]
+agent-service = "agent_service:main"
+agent-service-server = "agent_service.server:start"
+
+[build-system]
+requires = ["uv_build>=0.9.13,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+asyncio_mode = "auto"
+addopts = "--cov --cov-report=term-missing"
+
+[dependency-groups]
+dev = [
+    "httpx2>=0.1",
+    "jsonschema>=4.0",
+    "pytest>=7.4.0",
+    "pytest-asyncio>=1.4.0",
+    "pytest-cov>=6.0",
+]
+
+[tool.coverage.run]
+source = ["agent_service"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_empty = true

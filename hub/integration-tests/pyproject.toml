@@ -1,0 +1,26 @@
+[project]
+name = "integration-tests"
+version = "0.0.1"
+description = "Integration tests for the hub component"
+requires-python = ">=3.13"
+dependencies = [
+    "httpx>=0.28",
+    "jsonschema>=4.0",
+    "pytest>=8.0",
+    "pytest-order>=1.5.0",
+    "pyyaml>=6.0",
+    "shared[rag]",
+]
+
+[tool.uv.sources]
+shared = { path = "../shared" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: integration tests requiring deployed services",
+    "e2e: end-to-end tests requiring full RAG stack",
+    "order: explicit test execution order (pytest-order)",
+    "telco: Telco/O-RAN-specific integration coverage",
+    "network: Network-remediation-specific integration coverage",
+]

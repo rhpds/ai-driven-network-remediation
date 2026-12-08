@@ -1,0 +1,132 @@
+{{- if .Values.chatbotService.enabled }}
+{{- $sharedServiceNow := .Values.global.servicenow | default dict -}}
+{{- $legacyServiceNow := dig "mcp-servers" "noc-servicenow" (dict) (index .Values "mcp-servers") -}}
+{{- $legacyMcpUrl := dig "env" "SERVICENOW_URL" "" $legacyServiceNow -}}
+{{- if and .Release.IsUpgrade (eq $legacyMcpUrl (include "hub.servicenowLegacyMockUrl" .)) -}}
+  {{- $legacyMcpUrl = "" -}}
+{{- end -}}
+{{- $legacyChatbotUrl := .Values.chatbotService.env.servicenowUrl -}}
+{{- $mockUrl := include "hub.servicenowMockUrl" . -}}
+{{- if and .Release.IsUpgrade (eq $legacyChatbotUrl $mockUrl) -}}
+  {{- $legacyChatbotUrl = "" -}}
+{{- end -}}
+{{- $serviceNowUrl := coalesce $legacyChatbotUrl $legacyMcpUrl -}}
+{{- if hasKey $sharedServiceNow "url" -}}
+  {{- $serviceNowUrl = $sharedServiceNow.url -}}
+{{- end -}}
+{{- $serviceNowUrl = $serviceNowUrl | default "" | trim | trimSuffix "/" | default $mockUrl -}}
+{{- $legacyCredentials := dig "servicenow" (dict) .Values.mcpSecrets -}}
+{{- $sharedCredentials := $sharedServiceNow.credentials | default dict -}}
+{{- if eq $sharedCredentials.create nil -}}
+  {{- $sharedCredentials = omit $sharedCredentials "create" -}}
+{{- end -}}
+{{- $serviceNowCredentials := mergeOverwrite (dict) $legacyCredentials $sharedCredentials -}}
+{{- $manageServiceNowCredentials := or (eq $serviceNowCredentials.create nil) $serviceNowCredentials.create -}}
+{{- $serviceNowSecret := $serviceNowCredentials.existingSecretName | default (include "hub.servicenowSecretName" .) -}}
+{{- /* Mock mode controls the hub Secret's credential defaults. */ -}}
+{{- $legacyMock := .Values.servicenowMock | default dict -}}
+{{- $sharedMock := $sharedServiceNow.mock | default dict -}}
+{{- $defaultCpuDemoSiteA := .Values.chatbotService.env.edgeSiteId -}}
+{{- if and (eq .Values.topology.deploymentMode "hub-spoke") (gt (len .Values.topology.spokes) 0) -}}
+{{- $defaultCpuDemoSiteA = index (index .Values.topology.spokes 0) "siteId" -}}
+{{- end -}}
+{{- $cpuDemoSiteA := .Values.chatbotService.env.cpuDemoSiteA | default $defaultCpuDemoSiteA -}}
+{{- $defaultCpuDemoSiteB := $cpuDemoSiteA -}}
+{{- if and (eq .Values.topology.deploymentMode "hub-spoke") (gt (len .Values.topology.spokes) 1) -}}
+{{- $defaultCpuDemoSiteB = index (index .Values.topology.spokes 1) "siteId" -}}
+{{- end -}}
+{{- $cpuDemoSiteB := .Values.chatbotService.env.cpuDemoSiteB | default $defaultCpuDemoSiteB -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "network.fullname" . }}-chatbot-service
+  labels:
+    {{- include "network.labels" . | nindent 4 }}
+    app.kubernetes.io/component: chatbot-service
+spec:
+  replicas: {{ .Values.chatbotService.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "network.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: chatbot-service
+  template:
+    metadata:
+      {{- if and $manageServiceNowCredentials (not $serviceNowCredentials.existingSecretName) }}
+      annotations:
+        checksum/servicenow-credentials: {{ list $legacyCredentials $sharedCredentials $legacyMock.enabled $sharedMock.enabled | toJson | sha256sum | quote }}
+      {{- end }}
+      labels:
+        {{- include "network.labels" . | nindent 8 }}
+        app.kubernetes.io/component: chatbot-service
+    spec:
+      containers:
+        - name: chatbot-service
+          image: "{{ .Values.image.registry }}/{{ .Values.image.chatbotService }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: MCP_OPENSHIFT_URL
+              value: {{ .Values.chatbotService.env.mcpOpenshiftUrl | quote }}
+            - name: MCP_LOKISTACK_URL
+              value: {{ .Values.chatbotService.env.mcpLokistackUrl | quote }}
+            - name: MCP_KAFKA_URL
+              value: {{ .Values.chatbotService.env.mcpKafkaUrl | quote }}
+            - name: MCP_AAP_URL
+              value: {{ .Values.chatbotService.env.mcpAapUrl | quote }}
+            - name: MCP_SERVICENOW_URL
+              value: {{ .Values.chatbotService.env.mcpServicenowUrl | quote }}
+            - name: SERVICENOW_URL
+              value: {{ $serviceNowUrl | quote }}
+            {{- include "hub.servicenowCredentialEnv" (dict "secretName" $serviceNowSecret) | nindent 12 }}
+            - name: KAFKA_BOOTSTRAP
+              value: {{ .Values.chatbotService.env.kafkaBootstrap | quote }}
+            - name: MODEL_API_URL
+              value: {{ .Values.chatbotService.env.modelApiUrl | quote }}
+            - name: MODEL_NAME
+              value: {{ .Values.chatbotService.env.modelName | quote }}
+            - name: EDGE_NAMESPACE
+              value: {{ .Values.topology.edgeNamespace | quote }}
+            - name: EDGE_SITE_ID
+              value: {{ .Values.chatbotService.env.edgeSiteId | quote }}
+            - name: DEMO_WORKLOAD
+              value: {{ .Values.chatbotService.env.demoWorkload | quote }}
+            - name: CPU_DEMO_SITE_A
+              value: {{ $cpuDemoSiteA | quote }}
+            - name: CPU_DEMO_SITE_B
+              value: {{ $cpuDemoSiteB | quote }}
+            - name: DEMO_TOPIC
+              value: {{ .Values.chatbotService.env.demoTopic | quote }}
+            - name: AUDIT_TOPIC
+              value: {{ .Values.chatbotService.env.auditTopic | quote }}
+            {{- if .Values.chatbotService.prompts.chatSystem }}
+            - name: CHAT_SYSTEM_PROMPT
+              value: {{ .Values.chatbotService.prompts.chatSystem | quote }}
+            {{- end }}
+          livenessProbe:
+            {{- toYaml .Values.chatbotService.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.chatbotService.readinessProbe | nindent 12 }}
+          resources:
+            {{- toYaml .Values.chatbotService.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "network.fullname" . }}-chatbot-service
+  labels:
+    {{- include "network.labels" . | nindent 4 }}
+    app.kubernetes.io/component: chatbot-service
+spec:
+  type: {{ .Values.chatbotService.service.type }}
+  ports:
+    - port: {{ .Values.chatbotService.service.port }}
+      targetPort: {{ .Values.chatbotService.service.targetPort }}
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "network.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: chatbot-service
+{{- end }}

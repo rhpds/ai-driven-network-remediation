@@ -1,0 +1,54 @@
+"""Typed domain models for data crossing this service's boundaries."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+
+from pydantic import BaseModel
+
+
+class EnrichedAnomaly(BaseModel):
+    """A single record from the ran-anomalies-enriched Kafka topic.
+
+    Mirrors contracts/ran-anomaly-enriched.schema.json, published by
+    ran-rca-service after LLM root cause analysis on ML-detected anomalies.
+    """
+
+    incident_id: str
+    zone: str
+    application: str
+    kpi_window: list[dict]
+    ad_label: str
+    ad_confidence: float
+    root_cause_category: str
+    root_cause: str
+    recommended_fix: str
+    ml_confidence: float | None = None
+    timestamp: str | None = None
+
+
+class IncidentStatus(BaseModel):
+    """Failed RCA status published independently of routable anomalies."""
+
+    incident_id: str
+    stage: str
+    outcome: str
+    error_reason: str
+    timestamp: str
+    zone: str
+    application: str
+    ad_label: str
+    ad_confidence: float
+
+
+class ModelSource(StrEnum):
+    """Where a chat reply came from, returned by call_model()."""
+
+    LIVE = "live"
+    DISABLED = "disabled"
+    UNREACHABLE = "unreachable"
+    EMPTY = "empty"
+
+    @staticmethod
+    def http_error(status_code: int) -> str:
+        return f"http-{status_code}"

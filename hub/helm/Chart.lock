@@ -1,0 +1,27 @@
+dependencies:
+- name: servicenow-common
+  repository: file://lib-charts/servicenow-common
+  version: 0.1.0
+- name: pgvector
+  repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+  version: 0.5.5
+- name: llama-stack
+  repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+  version: 0.8.7
+- name: telco
+  repository: file://charts/telco
+  version: 0.0.1
+- name: network
+  repository: file://charts/network
+  version: 0.0.1
+- name: kafka
+  repository: file://charts/kafka
+  version: 0.1.0
+- name: s4
+  repository: file://charts/s4
+  version: 0.1.0
+- name: gitea
+  repository: file://charts/gitea
+  version: 0.1.0
+digest: sha256:38946387a3cd815a10675a22c0bfbb176fce00305937c12aa86b6e749efe7471
+generated: "2026-11-25T16:56:53.423126+02:00"

@@ -1,0 +1,12 @@
+dependencies:
+- name: mcp-servers
+  repository: https://rh-ai-quickstart.github.io/ai-architecture-charts
+  version: 0.5.17
+- name: lokistack
+  repository: file://../../lib-charts/lokistack
+  version: 0.1.0
+- name: servicenow-common
+  repository: file://../../lib-charts/servicenow-common
+  version: 0.1.0
+digest: sha256:467eade2f32073094c143666d3856fe42553cac8834b8ecc244b88375fff30b0
+generated: "2026-11-25T16:56:52.529873+02:00"

@@ -1,0 +1,87 @@
+{{- if .Values.grafana.enabled }}
+{{- $readerRoleName := printf "%s-%s-%s" .Values.grafana.rbac.lokiReader.serviceAccountName .Release.Namespace .Release.Name }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.grafana.rbac.serviceAccount.name }}
+  namespace: {{ include "lokistack.namespace" . }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Values.grafana.rbac.lokiReader.serviceAccountName }}
+  namespace: {{ include "lokistack.namespace" . }}
+---
+# Self-contained ClusterRole granting access to LokiStack tenants via the gateway OPA policy.
+# The gateway performs a SubjectAccessReview for "get application.loki.grafana.com" (resourceName
+# "logs") before allowing queries. This role ensures that check passes regardless of whether the
+# operator-managed cluster-logging-*-reader ClusterRoles exist on this cluster.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $readerRoleName }}
+rules:
+  - apiGroups: ["loki.grafana.com"]
+    resources: ["application", "infrastructure", "audit"]
+    resourceNames: ["logs"]
+    verbs: ["get"]
+  - apiGroups: ["project.openshift.io"]
+    resources: ["projects"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $readerRoleName }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $readerRoleName }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.grafana.rbac.lokiReader.serviceAccountName }}
+    namespace: {{ include "lokistack.namespace" . }}
+---
+# Fallback bindings to operator-managed ClusterRoles for clusters that enforce the
+# cluster-logging-* roles in their OPA policies.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: grafana-loki-reader-application
+  namespace: {{ include "lokistack.namespace" . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-logging-application-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.grafana.rbac.lokiReader.serviceAccountName }}
+    namespace: {{ include "lokistack.namespace" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: grafana-loki-reader-infrastructure
+  namespace: {{ include "lokistack.namespace" . }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-logging-infrastructure-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.grafana.rbac.lokiReader.serviceAccountName }}
+    namespace: {{ include "lokistack.namespace" . }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-loki-token
+  namespace: {{ include "lokistack.namespace" . }}
+  annotations:
+    kubernetes.io/service-account.name: {{ .Values.grafana.rbac.lokiReader.serviceAccountName }}
+type: kubernetes.io/service-account-token
+{{- end }}
