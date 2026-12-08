@@ -12,4 +12,3 @@ tabs:
     url: 'https://aap-aap.${DOMAIN}/'
   - name: OpenShift
     url: 'https://console-openshift-console.${DOMAIN}/k8s/ns/adnr-${GUID}-${USER}/pods'
-    external: true
