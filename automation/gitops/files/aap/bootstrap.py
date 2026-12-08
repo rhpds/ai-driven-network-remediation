@@ -83,7 +83,7 @@ def main():
                      {"spec": {"lightspeed": {"disabled": False, "chatbot_config_secret_name": os.environ["MODEL_SECRET"]}}}, MERGE)
     url = Path("/admin/url").read_text().strip().rstrip("/")
     if not url.startswith("https://") or url != os.environ["AAP_URL"].rstrip("/"):
-        raise ValueError("Catalog gateway URL differs from the CNV administrator Secret")
+        raise ValueError("Catalog gateway URL differs from the AAP administrator Secret")
     admin = API(url, basic=Path("/admin/username").read_text() + ":" + Path("/admin/password").read_text())
     private = aap + seat + "-identity"
     state = kube.request("GET", private)

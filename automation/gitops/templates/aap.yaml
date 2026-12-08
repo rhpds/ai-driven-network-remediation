@@ -57,7 +57,7 @@ kind: Secret
 metadata:
   name: {{ $seat }}-identity
   namespace: aap
-  # AAP identities belong to the CNV order and survive a Showroom reinstall.
+  # AAP identities belong to the order and survive a Showroom reinstall.
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
     argocd.argoproj.io/sync-options: Prune=false,Delete=false

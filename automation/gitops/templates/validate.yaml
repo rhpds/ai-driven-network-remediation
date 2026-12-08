@@ -14,5 +14,5 @@
        inject one key; that reuse is acceptable for disposable lab seats. */}}
 {{- if and (not .Values.existingMaaSSecret) (not .Values.litemaas.apiKey) }}{{ fail "Provide litemaas.apiKey or existingMaaSSecret for seat model access." }}{{ end }}
 {{- if ne .Values.litemaas.model "llama-scout-17b" }}{{ fail "Select llama-scout-17b in the LiteMaaS model field." }}{{ end }}
-{{- if not (and (hasPrefix "https://" .Values.aap.url) .Values.deployer.domain) }}{{ fail "The CNV AAP base requires the order's HTTPS aap.url and deployer.domain." }}{{ end }}
+{{- if not (and (hasPrefix "https://" .Values.aap.url) .Values.deployer.domain) }}{{ fail "The AAP base requires the order's HTTPS aap.url and deployer.domain." }}{{ end }}
 {{- if not (and (hasPrefix "https://" .Values.litemaas.apiUrl) .Values.litemaas.apiKey) }}{{ fail "Ansible Lightspeed needs the order's HTTPS LiteMaaS endpoint and API key." }}{{ end }}
